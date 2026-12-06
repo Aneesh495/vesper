@@ -35,6 +35,7 @@ set_target_properties(vesper-cli PROPERTIES OUTPUT_NAME vesper)
 target_link_libraries(vesper-cli PRIVATE vesper)
 install(TARGETS vesper vesper-cli)
 install(DIRECTORY include/vesper DESTINATION include)
+install(FILES scenes/afterglow.vs DESTINATION share/vesper/scenes)
 
 if(VESPER_VULKAN)
     find_package(Vulkan QUIET)
