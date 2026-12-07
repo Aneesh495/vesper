@@ -1,5 +1,6 @@
 BUILD_DIR ?= build
 CMAKE ?= cmake
+CTEST ?= $(if $(findstring /,$(CMAKE)),$(dir $(CMAKE))ctest,ctest)
 JOBS ?= 8
 CMAKE_FLAGS ?=
 
@@ -11,7 +12,7 @@ doctor:
 build: bootstrap
 	$(CMAKE) --build "$(BUILD_DIR)" --parallel "$(JOBS)"
 test: build
-	ctest --test-dir "$(BUILD_DIR)" --output-on-failure
+	$(CTEST) --test-dir "$(BUILD_DIR)" --output-on-failure --no-tests=error
 
 SCENE ?= scenes/afterglow.vs
 SIZE ?= 320
@@ -28,8 +29,7 @@ demo: render
 cpu-reference: test
 transient: override RENDER_ARGS += --bins 512 --step-ns .125 --checkpoint "$(OUT).vfilm"
 transient: render
-data:
-	cmake -S . -B "$(BUILD_DIR)"
+data: bootstrap
 
 .PHONY: gpu-probe
 gpu-probe: build
