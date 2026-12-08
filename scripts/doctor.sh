@@ -16,9 +16,19 @@ else
     printf '%s\n' 'CIE observer table missing'
 fi
 printf '%s\n' 'Build tools'
-for tool in cmake cc glslangValidator vulkaninfo python3; do
-    command -v "$tool" || printf '%s missing\n' "$tool"
+missing=0
+for tool in cmake cc python3; do
+    if ! command -v "$tool"; then
+        printf '%s missing (required)\n' "$tool" >&2
+        missing=1
+    fi
 done
+for tool in glslangValidator vulkaninfo; do
+    command -v "$tool" || printf '%s missing (optional for CPU builds)\n' "$tool"
+done
+if [ "$missing" -ne 0 ]; then
+    exit 1
+fi
 cmake --version | sed -n '1p'
 cc --version | sed -n '1p'
 if command -v vulkaninfo >/dev/null; then
