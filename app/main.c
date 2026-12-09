@@ -63,6 +63,9 @@ static bool arguments(Options *o,int argc,char **argv,VsError *error) {
         if (!strcmp(key,"--no-roulette")) { o->cfg.roulette=false; continue; }
         if (i+1>=argc) return vs_fail(error,"missing value for %s",key);
         const char *value=argv[++i];
+        if (!*value && (!strcmp(key,"--prefix") || !strcmp(key,"--checkpoint") ||
+            !strcmp(key,"--gpu-timing") || !strcmp(key,"--resume")))
+            return vs_fail(error,"empty path for %s",key);
         uint32_t *number=NULL;
         double *real=NULL;
         if (!strcmp(key,"--width")) number=&o->cfg.width;
