@@ -14,6 +14,13 @@ jobs:
       - name: Install toolchain
         run: sudo apt-get update && sudo apt-get install -y cmake glslang-tools libvulkan-dev libsdl2-dev graphviz
       - run: make test
+      - name: Reject a failed CLI stdout sink
+        run: |
+          if build/vesper inspect scenes/afterglow.vs >/dev/full 2>run-stdout-error.log; then
+            echo 'Vesper succeeded despite a failed stdout write' >&2
+            exit 1
+          fi
+          grep -Fx 'vesper: could not write stdout' run-stdout-error.log
       - run: make docs
       - run: make inverse-recovery
       - run: make adaptive-check mesh-check texture-check normal-map-check
