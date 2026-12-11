@@ -145,7 +145,7 @@ static bool trace(const VsScene *s,const Options *o,VsError *error) {
     for (uint32_t i=0;i<p.count;++i)
         fprintf(stderr,"contribution[%u] value=%.17g delay_s=%.17g pulse_start_s=%.17g pulse_width_s=%.17g timed=%u\n",
             i,p.events[i].value,p.events[i].delay,p.events[i].pulse.start,p.events[i].pulse.width,p.events[i].timed);
-    return !ferror(stdout) || vs_fail(error,"trace output failed");
+    return true;
 }
 
 static bool output_path(char dest[4096],const char *prefix,const char *ext,VsError *error) {
@@ -265,7 +265,7 @@ static bool inspect(const VsScene *s) {
                vs_spectrum(m->absorption,550),vs_spectrum(m->scattering,550));
     }
     puts("]}");
-    return !ferror(stdout);
+    return true;
 }
 
 int main(int argc,char **argv) {
@@ -288,6 +288,7 @@ int main(int argc,char **argv) {
     bool probe=!strcmp(argv[1],"gpu-probe");
     if (probe) o.cfg.backend=VS_BACKEND_VULKAN;
     bool ok=inspection?inspect(&s):!strcmp(argv[1],"trace")?trace(&s,&o,&error):render(&s,&o,probe,&error);
+    if (ok && (fflush(stdout)==EOF || ferror(stdout))) ok=vs_fail(&error,"could not write stdout");
     vs_scene_destroy(&s);
     if (!ok) fprintf(stderr,"vesper: %s\n",error.message);
     return !ok?1:stop?130:0;
