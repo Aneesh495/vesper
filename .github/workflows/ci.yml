@@ -21,6 +21,24 @@ jobs:
             exit 1
           fi
           grep -Fx 'vesper: could not write stdout' run-stdout-error.log
+      - name: Reject a flag in place of an output path
+        shell: bash
+        run: |
+          vesper="$PWD/build/vesper"
+          scene="$PWD/scenes/afterglow.vs"
+          stage="$(mktemp -d)"
+          trap 'rm -rf "$stage"' EXIT
+          cd "$stage"
+          status=0
+          "$vesper" render "$scene" --width 8 --height 8 --spp 1 --prefix --progress >stdout.log 2>stderr.log || status=$?
+          if [[ "$status" != 2 ]]; then
+            printf 'Expected exit 2 for missing output path, got %s\n' "$status" >&2
+            exit 1
+          fi
+          grep -Fx 'vesper: missing path for --prefix before --progress' stderr.log
+          test ! -e ./--progress.exr && test ! -e ./--progress.ppm
+          "$vesper" render "$scene" --width 8 --height 8 --spp 1 --prefix ./--progress
+          test -s ./--progress.exr && test -s ./--progress.ppm
       - run: make docs
       - run: make inverse-recovery
       - run: make adaptive-check mesh-check texture-check normal-map-check
