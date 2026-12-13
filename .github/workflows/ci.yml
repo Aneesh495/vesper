@@ -39,6 +39,39 @@ jobs:
           test ! -e ./--progress.exr && test ! -e ./--progress.ppm
           "$vesper" render "$scene" --width 8 --height 8 --spp 1 --prefix ./--progress
           test -s ./--progress.exr && test -s ./--progress.ppm
+      - name: Preserve checkpoints when export paths alias
+        shell: bash
+        run: |
+          vesper="$PWD/build/vesper"
+          scene="$PWD/scenes/afterglow.vs"
+          stage="$(mktemp -d)"
+          trap 'rm -rf "$stage"' EXIT
+          cd "$stage"
+          mkdir nested
+          printf 'existing checkpoint\n' > frame.exr
+          cp frame.exr expected
+          status=0
+          "$vesper" render "$scene" --width 4 --height 4 --spp 1 \
+            --checkpoint "$stage/nested/../frame.exr" --prefix ./frame >stdout.log 2>stderr.log || status=$?
+          if [[ "$status" != 2 ]]; then
+            printf 'Expected exit 2 for an export/checkpoint path collision, got %s\n' "$status" >&2
+            exit 1
+          fi
+          grep -F 'checkpoint path conflicts with image output' stderr.log
+          cmp frame.exr expected
+          test ! -e frame.ppm
+          status=0
+          "$vesper" render "$scene" --width 4 --height 4 --spp 1 \
+            --checkpoint nested/../newframe.ppm --prefix newframe >stdout.log 2>stderr.log || status=$?
+          test "$status" = 2
+          grep -F 'checkpoint path conflicts with image output' stderr.log
+          test ! -e newframe.ppm && test ! -e newframe.exr
+          "$vesper" render "$scene" --width 4 --height 4 --spp 1 \
+            --checkpoint recover.vfilm --prefix separate
+          test -s recover.vfilm && test -s separate.exr && test -s separate.ppm
+          "$vesper" render "$scene" --width 4 --height 4 --spp 2 \
+            --resume recover.vfilm --checkpoint recover.vfilm --prefix resumed
+          test -s resumed.exr && test -s resumed.ppm
       - run: make docs
       - run: make inverse-recovery
       - run: make adaptive-check mesh-check texture-check normal-map-check

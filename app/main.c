@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 
 typedef struct {
@@ -49,6 +50,47 @@ static bool real_arg(const char *s,double *out) {
     double n=strtod(s,&end);
     if (!*s || *end || errno || !isfinite(n)) return false;
     *out=n;
+    return true;
+}
+
+static bool output_path(char dest[4096],const char *prefix,const char *ext,VsError *error) {
+    int n=snprintf(dest,4096,"%s.%s",prefix,ext);
+    return (n>0 && n<4096) || vs_fail(error,"output path length limit");
+}
+
+static bool same_object(const char *a,const char *b) {
+    struct stat left,right;
+    return !stat(a,&left) && !stat(b,&right) &&
+        left.st_dev==right.st_dev && left.st_ino==right.st_ino;
+}
+
+static bool parent_path(char dest[4096],const char *path,const char *slash) {
+    if (!slash) { strcpy(dest,"."); return true; }
+    size_t n=slash==path?1:(size_t)(slash-path);
+    if (n>=4096) return false;
+    memcpy(dest,path,n);
+    dest[n]='\0';
+    return true;
+}
+
+static bool same_output_path(const char *a,const char *b) {
+    if (!strcmp(a,b) || same_object(a,b)) return true;
+    const char *as=strrchr(a,'/'), *bs=strrchr(b,'/');
+    if (strcmp(as?as+1:a,bs?bs+1:b)) return false;
+    char ap[4096],bp[4096];
+    return parent_path(ap,a,as) && parent_path(bp,b,bs) && same_object(ap,bp);
+}
+
+static bool checkpoint_outputs_distinct(const Options *o,VsError *error) {
+    if (!o->checkpoint) return true;
+    const char *extensions[]={"exr","ppm","time.csv"};
+    size_t count=o->gate.bins?3:2;
+    char path[4096];
+    for (size_t i=0;i<count;++i) {
+        if (!output_path(path,o->prefix,extensions[i],error)) return false;
+        if (same_output_path(o->checkpoint,path))
+            return vs_fail(error,"checkpoint path conflicts with image output %s",path);
+    }
     return true;
 }
 
@@ -128,7 +170,7 @@ static bool arguments(Options *o,int argc,char **argv,VsError *error) {
     if (o->pixel==UINT32_MAX) o->pixel=o->cfg.width*(o->cfg.height/2)+o->cfg.width/2;
     if (o->pixel>=o->cfg.width*o->cfg.height) return vs_fail(error,"pixel index outside image");
     if (!o->region.width) o->region=(VsRegion){0,0,o->cfg.width,o->cfg.height};
-    return true;
+    return strcmp(argv[1],"render") || checkpoint_outputs_distinct(o,error);
 }
 
 static bool trace(const VsScene *s,const Options *o,VsError *error) {
@@ -148,11 +190,6 @@ static bool trace(const VsScene *s,const Options *o,VsError *error) {
         fprintf(stderr,"contribution[%u] value=%.17g delay_s=%.17g pulse_start_s=%.17g pulse_width_s=%.17g timed=%u\n",
             i,p.events[i].value,p.events[i].delay,p.events[i].pulse.start,p.events[i].pulse.width,p.events[i].timed);
     return true;
-}
-
-static bool output_path(char dest[4096],const char *prefix,const char *ext,VsError *error) {
-    int n=snprintf(dest,4096,"%s.%s",prefix,ext);
-    return (n>0 && n<4096) || vs_fail(error,"output path length limit");
 }
 
 static double monotonic(void) {
