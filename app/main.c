@@ -96,6 +96,7 @@ static bool checkpoint_outputs_distinct(const Options *o,VsError *error) {
 
 static bool arguments(Options *o,int argc,char **argv,VsError *error) {
     double ns_start=0,ns_step=.25;
+    bool pixel_set=false,bin_set=false;
     *o=(Options){.cfg={320,200,1789,8,VS_RANDOM,VS_WAVELENGTH_MIXTURE,VS_BACKEND_CPU,true,true},
                  .spp=32,.prefix="vesper",.bin=UINT32_MAX,.pixel=UINT32_MAX};
     for (int i=3;i<argc;++i) {
@@ -118,10 +119,10 @@ static bool arguments(Options *o,int argc,char **argv,VsError *error) {
         else if (!strcmp(key,"--seed")) number=&o->cfg.seed;
         else if (!strcmp(key,"--spp")) number=&o->spp;
         else if (!strcmp(key,"--bins")) number=&o->gate.bins;
-        else if (!strcmp(key,"--pixel")) number=&o->pixel;
+        else if (!strcmp(key,"--pixel")) { number=&o->pixel; pixel_set=true; }
         else if (!strcmp(key,"--sample")) number=&o->sample;
         else if (!strcmp(key,"--checkpoint-rows")) number=&o->checkpoint_rows;
-        else if (!strcmp(key,"--bin")) number=&o->bin;
+        else if (!strcmp(key,"--bin")) { number=&o->bin; bin_set=true; }
         else if (!strcmp(key,"--start-ns")) real=&ns_start;
         else if (!strcmp(key,"--step-ns")) real=&ns_step;
         else if (!strcmp(key,"--exposure")) real=&o->exposure;
@@ -153,7 +154,7 @@ static bool arguments(Options *o,int argc,char **argv,VsError *error) {
             return vs_fail(error,"invalid value %s for %s",value,key);
     }
     if (!vs_render_valid(o->cfg,error) || o->spp<1 || o->spp>VS_MAX_SPP ||
-        (o->bin!=UINT32_MAX && o->bin>=o->gate.bins) || fabs(o->exposure)>40)
+        (bin_set && o->bin>=o->gate.bins) || fabs(o->exposure)>40)
         return vs_fail(error,"invalid render options");
     if (o->gpu_timing && strcmp(argv[1],"gpu-probe") &&
         (strcmp(argv[1],"render") || o->cfg.backend!=VS_BACKEND_VULKAN))
@@ -167,7 +168,7 @@ static bool arguments(Options *o,int argc,char **argv,VsError *error) {
         o->gate.start=ns_start*1e-9;
         o->gate.width=ns_step*1e-9;
     }
-    if (o->pixel==UINT32_MAX) o->pixel=o->cfg.width*(o->cfg.height/2)+o->cfg.width/2;
+    if (!pixel_set) o->pixel=o->cfg.width*(o->cfg.height/2)+o->cfg.width/2;
     if (o->pixel>=o->cfg.width*o->cfg.height) return vs_fail(error,"pixel index outside image");
     if (!o->region.width) o->region=(VsRegion){0,0,o->cfg.width,o->cfg.height};
     return strcmp(argv[1],"render") || checkpoint_outputs_distinct(o,error);

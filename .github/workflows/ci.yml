@@ -39,6 +39,29 @@ jobs:
           test ! -e ./--progress.exr && test ! -e ./--progress.ppm
           "$vesper" render "$scene" --width 8 --height 8 --spp 1 --prefix ./--progress
           test -s ./--progress.exr && test -s ./--progress.ppm
+      - name: Reject an explicit out-of-bounds pixel or time bin
+        shell: bash
+        run: |
+          set -euo pipefail
+          vesper="$(realpath build/vesper)"
+          scene="$(realpath scenes/afterglow.vs)"
+          stage="$(mktemp -d)"
+          trap 'rm -rf "$stage"' EXIT
+          cd "$stage"
+          status=0
+          "$vesper" trace "$scene" --width 4 --height 4 --pixel 4294967295 >trace.out 2>trace.err || status=$?
+          test "$status" = 2 || { echo "explicit invalid pixel unexpectedly exited $status" >&2; exit 1; }
+          grep -Fx 'vesper: pixel index outside image' trace.err
+          status=0
+          "$vesper" render "$scene" --width 4 --height 4 --spp 1 --bins 4 --bin 4294967295 --prefix invalid >render.out 2>render.err || status=$?
+          test "$status" = 2 || { echo "explicit invalid time bin unexpectedly exited $status" >&2; exit 1; }
+          grep -Fx 'vesper: invalid render options' render.err
+          test ! -e invalid.exr && test ! -e invalid.ppm
+          "$vesper" trace "$scene" --width 4 --height 4 >default.out 2>/dev/null
+          "$vesper" trace "$scene" --width 4 --height 4 --pixel 10 >center.out 2>/dev/null
+          cmp default.out center.out
+          "$vesper" render "$scene" --width 4 --height 4 --spp 1 --bins 4 --bin 0 --prefix selected
+          test -s selected.ppm
       - name: Preserve checkpoints when export paths alias
         shell: bash
         run: |
