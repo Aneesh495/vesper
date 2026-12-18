@@ -1,7 +1,20 @@
+from collections import Counter
 import re
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def graph_structure(svg):
+    """Compare topology without depending on renderer-generated IDs or geometry."""
+    return Counter(
+        (group.get("class"), group.findtext(SVG + "title"))
+        for group in svg.iter(SVG + "g")
+        if group.get("class") in {"node", "edge", "cluster"}
+    )
+
 
 root = Path(__file__).resolve().parent.parent
 docs = root / "docs"
@@ -18,6 +31,6 @@ if len(diagrams) != 12:
 for source in diagrams:
     checked = ET.parse(source.with_suffix(".svg")).getroot()
     fresh = ET.fromstring(subprocess.check_output(["dot", "-Tsvg", source]))
-    if len(checked.findall(".//{http://www.w3.org/2000/svg}g")) != len(fresh.findall(".//{http://www.w3.org/2000/svg}g")):
+    if graph_structure(checked) != graph_structure(fresh):
         raise SystemExit(f"{source}: diagram SVG does not match graph structure")
 print("Checked public links and 12 diagram exports")
