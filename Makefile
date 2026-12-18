@@ -92,6 +92,7 @@ negative-controls:
 
 .PHONY: docs
 docs:
+	python3 scripts/test_docs.py
 	python3 scripts/docs.py
 
 .PHONY: adaptive-check
