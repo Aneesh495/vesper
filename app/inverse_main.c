@@ -42,6 +42,10 @@ static void report(const VsCalibration *c,const VsFit *f) {
 }
 
 int main(int argc,char **argv) {
+    if (argc==2 && (!strcmp(argv[1],"--help") || !strcmp(argv[1],"-h"))) {
+        fputs("usage: vesper-inverse CALIBRATION [INITIAL_X INITIAL_Y INITIAL_Z]\n",stdout);
+        return 0;
+    }
     if (argc!=2 && argc!=5) {
         fputs("usage: vesper-inverse CALIBRATION [INITIAL_X INITIAL_Y INITIAL_Z]\n",stderr);
         return 2;
