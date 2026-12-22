@@ -12,6 +12,7 @@ doctor:
 build: bootstrap
 	$(CMAKE) --build "$(BUILD_DIR)" --parallel "$(JOBS)"
 test: build
+	python3 scripts/test_exr_read.py
 	$(CTEST) --test-dir "$(BUILD_DIR)" --output-on-failure --no-tests=error
 
 SCENE ?= scenes/afterglow.vs

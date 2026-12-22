@@ -30,6 +30,11 @@ def read(path, wanted):
             raise ValueError("invalid EXR attribute")
         attrs[name] = (kind, data[offset:offset + size])
         offset += size
+    required_attributes = {"compression": "compression", "dataWindow": "box2i",
+                           "channels": "chlist", "vesper": "string"}
+    for name, kind in required_attributes.items():
+        if name not in attrs or attrs[name][0] != kind:
+            raise ValueError(f"missing or invalid EXR attribute: {name}")
     if attrs["compression"][1] != b"\0":
         raise ValueError("unexpected EXR compression")
     x0, y0, x1, y1 = struct.unpack("<iiii", attrs["dataWindow"][1])
