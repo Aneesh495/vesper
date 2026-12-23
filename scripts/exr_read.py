@@ -43,8 +43,10 @@ def read(path, wanted):
         raise ValueError("invalid EXR image size")
     channels, types, cursor = [], {}, 0
     items = attrs["channels"][1]
-    while items[cursor]:
-        end = items.index(0, cursor)
+    while cursor < len(items) and items[cursor]:
+        end = items.find(b"\0", cursor)
+        if end < 0 or end + 17 > len(items):
+            raise ValueError("truncated EXR channel record")
         channel = items[cursor:end].decode("ascii")
         pixel_type, _, x_step, y_step = struct.unpack_from("<4I", items, end + 1)
         if pixel_type not in (0, 2) or x_step != 1 or y_step != 1 or channel in channels:
@@ -52,6 +54,8 @@ def read(path, wanted):
         channels.append(channel)
         types[channel] = "I" if pixel_type == 0 else "f"
         cursor = end + 17
+    if not channels or cursor != len(items) - 1 or items[cursor:] != b"\0":
+        raise ValueError("invalid EXR channel list terminator")
     if not set(wanted).issubset(channels):
         raise ValueError("missing EXR channels")
     values = {c: [] for c in wanted}
