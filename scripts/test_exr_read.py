@@ -44,5 +44,17 @@ class ExrReaderTests(unittest.TestCase):
             self.assertEqual(read(path, ["R"]), ((1, 1), {"R": [.5]}, "fixture"))
 
 
+    def test_channel_list_requires_exact_terminator_and_record_bounds(self):
+        channel = b"R\0" + struct.pack("<4I", 2, 0, 1, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.exr"
+            for malformed in (channel, channel + b"\0junk", b"R\0" + b"\0"*5, b""):
+                with self.subTest(malformed=malformed):
+                    path.write_bytes(image({"channels": ("chlist", malformed)}))
+                    with self.assertRaisesRegex(ValueError, "EXR channel"):
+                        read(path, ["R"])
+            path.write_bytes(image({"channels": ("chlist", channel + b"\0")}))
+            self.assertEqual(read(path, ["R"]), ((1, 1), {"R": [.5]}, "fixture"))
+
 if __name__ == "__main__":
     unittest.main()
