@@ -43,7 +43,12 @@ static double deposit(VsFilm *f,uint32_t pixel,const VsContribution *c,VsVec3 se
     double start=c->delay+c->pulse.start, stop=start+c->pulse.width+response;
     if (!g.bins || stop<g.start || start>=g.start+g.bins*g.width) return 0;
     uint32_t first=(uint32_t)fmin(g.bins,fmax(0,floor((start-g.start)/g.width)));
+    /* The quotient may round across an actual representable bin edge.
+       Use the same edge arithmetic as the CDF to keep a leading impulse
+       or trailing sliver rather than starting or stopping integration early. */
+    while (first>0 && g.start+first*g.width>start) --first;
     uint32_t last=(uint32_t)fmin(g.bins,fmax(first+1,floor((stop-g.start)/g.width)+1));
+    while (last<g.bins && g.start+last*g.width<=stop) ++last;
     float *out=f->time+(size_t)pixel*g.bins*3;
     double cdf=vs_pulse_cdf(g.start+first*g.width,start,c->pulse.width,response);
     double kept=0;
