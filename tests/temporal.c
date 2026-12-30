@@ -167,10 +167,57 @@ static void square_mis(void) {
     vs_scene_destroy(&s);
 }
 
+
+static void impulse_edges(void) {
+    VsError e={0};
+    VsScene s={0};
+    init(&s,&e);
+    REQUIRE(vs_scene_compile(&s,&e));
+    const double starts[]={0,1e-9,.2};
+    const double widths[]={1e-15,1e-12,1e-9,.001};
+    const uint32_t bins=12;
+    unsigned cases=0;
+    for (unsigned a=0;a<sizeof starts/sizeof *starts;++a)
+        for (unsigned b=0;b<sizeof widths/sizeof *widths;++b) {
+            VsGate gate={bins,starts[a],widths[b]};
+            VsFilm f={0};
+            REQUIRE(vs_film_init(&f,&s,config(0,1),gate,0,&e));
+            for (uint32_t k=1;k<=bins;++k) {
+                double edge=gate.start+k*gate.width;
+                const double arrivals[]={nextafter(edge,-INFINITY),edge,nextafter(edge,INFINITY)};
+                for (unsigned t=0;t<3;++t) {
+                    vs_film_clear(&f);
+                    double delay=arrivals[t];
+                    VsPath p={.wavelength={555,1},.count=1,.events={{1,delay,{0,0},true}}};
+                    REQUIRE(vs_film_add(&f,0,&p,0,&e));
+                    double sum=0;
+                    unsigned occupied=0;
+                    for (uint32_t i=0;i<bins;++i) {
+                        double lo=gate.start+i*gate.width,hi=gate.start+(i+1)*gate.width;
+                        bool inside=delay>=lo && delay<hi;
+                        double y=vs_film_slice(&f,0,i).y;
+                        REQUIRE(fabs(y-(inside?1.0:0.0))<2e-7);
+                        sum+=y;
+                        occupied+=inside;
+                    }
+                    REQUIRE(occupied<=1);
+                    REQUIRE(fabs(sum+f.pixels[0].excluded_y-f.pixels[0].mean.y)<2e-7);
+                    REQUIRE(fabs(f.pixels[0].excluded_y-(occupied?0.0:1.0))<1e-12);
+                    ++cases;
+                }
+            }
+            vs_film_destroy(&f);
+        }
+    REQUIRE(cases==432);
+    printf("{\"case\":\"impulse-bin-boundaries\",\"cases\":%u}\n",cases);
+    vs_scene_destroy(&s);
+}
+
 int main(void) {
     direct_and_bounce();
     glass();
     clipped();
+    impulse_edges();
     square_mis();
     return 0;
 }
