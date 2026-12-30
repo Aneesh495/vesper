@@ -1,0 +1,65 @@
+name: Vesper native light studies Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  native-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build original CPU renderer
+        run: |
+          cmake -S . -B build-pages -DCMAKE_BUILD_TYPE=Release -DVESPER_VULKAN=OFF -DVESPER_WORKBENCH=OFF
+          cmake --build build-pages --target vesper-cli -j2
+          python3 pages-light/build.py
+          cp pages-light/{index.html,style.css,app.mjs} build-light/
+      - name: Browser acceptance
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8034 --bind 127.0.0.1 --directory build-light &
+          node pages-light/check.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build-light
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-light-receipts
+          path: build-light/gallery.json
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: native-browser
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+  production-browser:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-light-receipts
+          path: build-light
+      - name: Verify exact public renders
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node pages-light/check.mjs https://aneesh495.github.io/vesper/
