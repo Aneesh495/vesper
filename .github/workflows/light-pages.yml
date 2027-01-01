@@ -25,7 +25,7 @@ jobs:
           npx playwright install --with-deps chromium
           python3 -m http.server 8034 --bind 127.0.0.1 --directory build-light &
           node pages-light/check.mjs
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build-light
       - uses: actions/upload-artifact@v4
